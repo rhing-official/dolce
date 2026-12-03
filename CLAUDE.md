@@ -39,7 +39,7 @@ Flutter (Dart) / SDK `>=3.0.0 <4.0.0`
 | flutter_riverpod | 状態管理 |
 | hive / hive_flutter | ローカルDB（書籍・設定・本棚） |
 | path_provider | ローカルパス取得 |
-| file_picker | フォルダ/ファイル選択 |
+| file_picker | ディレクトリ/ファイル選択 |
 | photo_view | CBZ画像のピンチズーム |
 | window_manager | カスタムタイトルバー・フルスクリーン制御（技術仕様書に記載なし、実装のみ） |
 | uuid | ID採番 |
@@ -64,14 +64,14 @@ lib/
       pdf_cache_service.dart        # ★技術仕様書にない追加サービス
       thumbnail_service.dart        # ★同上
     theme/block_theme.dart          # 版画UI（太枠+硬い影）のテーマと共通部品。アクセント色は設定(AppSettings.accentColor)から
-    theme/block_thumb_card.dart     # サムネ付きカード(フォルダ/本/タブ)の版画枠
+    theme/block_thumb_card.dart     # サムネ付きカード(ディレクトリ/本/タブ)の版画枠
     utils/sort_utils.dart           # ★同上
   features/
     library/
       models/{book,shelf}.dart (+ .g.dart, Hive生成コード)
       providers/library_provider.dart
       views/{shelf_screen,home_placeholder_screen}.dart  # home_placeholder_screen は新規タブの初期表示★追加機能
-      widgets/bookshelf_sidebar.dart  # 常駐サイドバー（本棚一覧・検索・お気に入り・フォルダ追加）★追加機能
+      widgets/bookshelf_sidebar.dart  # 常駐サイドバー（本棚一覧・検索・お気に入り・ディレクトリ追加）★追加機能
       widgets/book_card.dart          # 未使用
     viewer/
       models/read_state.dart
@@ -87,7 +87,7 @@ lib/
 
 ## 本棚サイドバー（常駐パネル）
 
-画面左または右に固定幅（260px）で常駐する `BookshelfSidebar`（[lib/features/library/widgets/bookshelf_sidebar.dart](lib/features/library/widgets/bookshelf_sidebar.dart)）。旧 `LibraryScreen`（本棚グリッド・検索）と `FileBrowserScreen`（お気に入り・フォルダ追加・削除）を統合したもので、両画面は廃止済み。
+画面左または右に固定幅（260px）で常駐する `BookshelfSidebar`（[lib/features/library/widgets/bookshelf_sidebar.dart](lib/features/library/widgets/bookshelf_sidebar.dart)）。旧 `LibraryScreen`（本棚グリッド・検索）と `FileBrowserScreen`（お気に入り・ディレクトリ追加・削除）を統合したもので、両画面は廃止済み。
 
 - 位置は `AppSettings.sidebarPosition`（設定画面から変更可）
 - 本棚一覧の行をタップすると**現在アクティブなタブの中身**が切り替わる（`tabProvider.navigateTo` を呼ぶだけで新規タブは開かない）
@@ -132,7 +132,7 @@ flutter build linux     # / build windows / build apk         # ビルド
 | 中央1/3 | UIオーバーレイ表示/非表示 |
 | 右1/3 | 次のページ |
 
-最終ページで「次へ」操作すると「次の本を開く」ボタンを中央表示。同フォルダ内でファイル名昇順の次ファイルへ遷移。
+最終ページで「次へ」操作すると「次の本を開く」ボタンを中央表示。同ディレクトリ内でファイル名昇順の次ファイルへ遷移。
 
 ### キーボード操作（[docs/実装済みショートカット.md](docs/実装済みショートカット.md) が正。技術仕様書の一覧は初期設計版）
 
@@ -140,7 +140,7 @@ flutter build linux     # / build windows / build apk         # ビルド
 |---|---|
 | `←` / `→` | 前/次ページ |
 | `Ctrl+←` / `Ctrl+→` | 最初/最後のページへ |
-| `Shift+←` / `Shift+→` | 同フォルダ内の前/次の本を開く |
+| `Shift+←` / `Shift+→` | 同ディレクトリ内の前/次の本を開く |
 | `Space` | UIオーバーレイ表示切り替え |
 | `T` | 目次を開く（目次のある本のみ） |
 | `P` | 自動ページめくりの開始/停止（間隔は下部メニューの再生ボタン長押しで選択） |
@@ -154,13 +154,13 @@ flutter build linux     # / build windows / build apk         # ビルド
 | `Ctrl+B` | お気に入りを開く/閉じる |
 | `F1` | 情報タブを開く/閉じる |
 | `F5` / パスバーの更新ボタン | 全本棚を再スキャンして一覧を更新（同期中はスケルトン表示） |
-| `Ctrl+A` | 表示中フォルダ/ファイルを全選択 |
+| `Ctrl+A` | 表示中ディレクトリ/ファイルを全選択 |
 | `Ctrl+クリック` / `Shift+クリック` | 個別選択の追加/解除・範囲選択 |
 | マウス中ボタンクリック | タブを閉じる/本を新タブで開く |
 | マウスの戻る/進むボタン | タブ内ナビゲーション履歴の戻る/進む |
 
-- 本の並び順(`SortUtils.sortBooks`): フォルダ内の全冊がComicInfo.xmlの`<Number>`を持つ時だけ巻数順、1冊でも欠けていればタイトルの自然順（表紙＝並びの先頭）
-- フォルダ/本棚の表紙(`booksInDisplayOrder`): 開いた時の表示順（サブフォルダ→直下の本、再帰）の先頭5冊。全階層をフラットにタイトル順で並べない
+- 本の並び順(`SortUtils.sortBooks`): ディレクトリ内の全冊がComicInfo.xmlの`<Number>`を持つ時だけ巻数順、1冊でも欠けていればタイトルの自然順（表紙＝並びの先頭）
+- ディレクトリ/本棚の表紙(`booksInDisplayOrder`): 開いた時の表示順（サブディレクトリ→直下の本、再帰）の先頭5冊。全階層をフラットにタイトル順で並べない
 - ユーザーが書き換えたコードに関して、プログラムが動かなくなる場合を除き、修正しない
 - git push,pullは全て https://github.com/rhing-official/dolce で行う
 - コミュニケーションは日本語で行う

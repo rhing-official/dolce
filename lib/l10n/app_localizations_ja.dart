@@ -222,10 +222,10 @@ class AppLocalizationsJa extends AppLocalizations {
   String get accentPresetDeleteConfirm => '削除する';
 
   @override
-  String get accentTextColorSection => 'アクセント色の上の文字色';
+  String get accentTextColorSection => 'アクセント上のフォントカラー';
 
   @override
-  String get accentTextAuto => '自動（アクセントに合わせて黒/白）';
+  String get accentTextAuto => '自動';
 
   @override
   String get accentTextBlack => '黒';
@@ -376,14 +376,19 @@ class AppLocalizationsJa extends AppLocalizations {
   String get middleClickStayOnCurrentTabSubtitle => '新しいタブはバックグラウンドで開かれます';
 
   @override
-  String get mobileNavIconsSection => 'ナビゲーションポップアップの表示アイコン';
+  String get mobileNavIconsSection => 'ナビゲーションの表示アイコン';
+
+  @override
+  String mobileNavIconsLimit(int count) {
+    return 'この端末で表示できるのは最大$count個です。上限まで選ぶと、他のアイコンは選べなくなります';
+  }
 
   @override
   String get mobileNavIconsHint =>
-      'チェックを外したアイコンはポップアップ右端のメニューに収納されます。ドラッグで並び順を変更できます';
+      'チェックを外したアイコンはナビゲーション右端のメニューに収納されます。ドラッグで並び順を変更できます';
 
   @override
-  String get themeSection => 'テーマ';
+  String get themeSection => '外観';
 
   @override
   String get themeSystem => 'システム設定に従う';
@@ -402,4 +407,36 @@ class AppLocalizationsJa extends AppLocalizations {
 
   @override
   String get languageEnglish => 'English';
+
+  @override
+  String get syncCancelledBanner => '読み込みを中止しました';
+
+  @override
+  String get syncNoChangesBanner => '変更はありませんでした';
+
+  @override
+  String syncUpdatedBanner(int added, int updated, int removed) {
+    return '更新しました（追加$added件 / 更新$updated件 / 削除$removed件）';
+  }
+
+  @override
+  String get shelfPickCancelledBanner => 'ディレクトリ選択がキャンセルされました';
+
+  @override
+  String shelfAddedBanner(String name) {
+    return '本棚を追加しました: $name';
+  }
+
+  @override
+  String errorOccurredBanner(String error) {
+    return 'エラーが発生しました: $error';
+  }
+
+  @override
+  String tabCountTitle(int count) {
+    return 'タブ ($count)';
+  }
+
+  @override
+  String get searchEnterKeyword => 'キーワードを入力してください';
 }

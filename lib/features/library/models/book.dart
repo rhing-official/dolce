@@ -51,8 +51,8 @@ class Book extends HiveObject {
   double? number; // ComicInfo.xml の <Number>（巻数順ソート用）
 
   // ★Android専用：SAF(content://)ではfilePathが実パスではなくなるため、
-  // シェルフルートからの相対パス（例: "SubFolder/name.cbz"）をフォルダ単位の
-  // グルーピング（きょうだい本探索・お気に入りフォルダ・検索等）に使う。
+  // シェルフルートからの相対パス（例: "SubDir/name.cbz"）をディレクトリ単位の
+  // グルーピング（きょうだい本探索・お気に入りディレクトリ・検索等）に使う。
   // デスクトップでは常にnullのままで、既存通りfilePathのdirnameを使う
   @HiveField(12)
   String? relPath;

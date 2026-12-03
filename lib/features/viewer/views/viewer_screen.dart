@@ -14,7 +14,8 @@ import '../providers/viewer_provider.dart';
 import '../widgets/epub_reader.dart';
 import '../../../core/providers/tab_provider.dart';
 import '../../../core/utils/platform_utils.dart';
-import '../../../core/widgets/interactive_swipe_back.dart' show kSwipeGestureVelocityThreshold;
+import '../../../core/widgets/interactive_swipe_back.dart'
+    show kSwipeGestureVelocityThreshold, popSlideDuration, popSlideCurve;
 import '../../../core/widgets/mobile_nav_popup.dart';
 import '../../../core/utils/system_nav_bar_inset.dart';
 import '../../settings/providers/settings_provider.dart';
@@ -32,6 +33,18 @@ const double kViewerBottomMenuHeight = 126;
 // モバイルでは、この下にナビゲーションポップアップの行を同じパネル内に
 // 追加で積む分の高さ（区切り線とその余白込み）
 const double _kMobileNavRowExtraHeight = kMobileNavPopupHeight + 8;
+
+// 下メニューを指で引いて離した時に、出すか隠すかを決める。[value]は0（隠れる）〜
+// 1（出る）の現在位置、[velocityY]は縦方向の速さ（px/s、上向きが負）。
+// 弾く速さが閾値以上ならその向きを優先し、遅ければ位置が半分を超えているかで決める
+bool resolveMenuSettle(double value, double velocityY) {
+  if (velocityY <= -kSwipeGestureVelocityThreshold) return true;
+  if (velocityY >= kSwipeGestureVelocityThreshold) return false;
+  return value > 0.5;
+}
+
+// 画面の下端で、メニューを引き出すために縦ドラッグを受ける領域の高さ
+const double _kMenuPullEdgeHeight = 28;
 
 class ViewerScreen extends ConsumerStatefulWidget {
   final String bookId;
@@ -60,6 +73,38 @@ class _ViewerScreenState extends ConsumerState<ViewerScreen>
       curve: kChromeSlideCurve,
       reverseCurve: kChromeSlideReverseCurve);
   bool? _wasShowUI;
+  // 指でメニューを引いている間と、離した後に位置が確定するまでの間はtrue。
+  // この間は曲線を通さず、_menuAnimの値をそのままメニューの位置にして指に追従させる
+  bool _menuFollowing = false;
+
+  double get _menuSlideDistance =>
+      kViewerBottomMenuHeight +
+      (isMobilePlatform ? _kMobileNavRowExtraHeight : 0.0) +
+      10;
+
+  void _menuDragStart() {
+    _menuAnim.stop();
+    setState(() => _menuFollowing = true);
+  }
+
+  void _menuDragUpdate(DragUpdateDetails d) {
+    _menuAnim.value =
+        (_menuAnim.value - d.delta.dy / _menuSlideDistance).clamp(0.0, 1.0);
+  }
+
+  void _menuDragEnd(double velocityY, ViewerNotifier notifier) {
+    final target = resolveMenuSettle(_menuAnim.value, velocityY);
+    // build()のshowUI変化の検知が、遅いforward()/reverse()で確定の動きを
+    // 上書きしないよう、先に覚えさせてから状態を更新する
+    _wasShowUI = target;
+    notifier.setUI(target);
+    _menuAnim
+        .animateTo(target ? 1.0 : 0.0,
+            duration: popSlideDuration, curve: popSlideCurve)
+        .whenCompleteOrCancel(() {
+      if (mounted) setState(() => _menuFollowing = false);
+    });
+  }
 
   // 自動めくり秒数の選択パネル（長押しのままドラッグして選択 + 自由入力）
   static const List<int> _autoPagePresets = [3, 5, 10, 15, 30];
@@ -180,6 +225,7 @@ class _ViewerScreenState extends ConsumerState<ViewerScreen>
 
     if (_wasShowUI != state.showUI) {
       _wasShowUI = state.showUI;
+      _menuFollowing = false;
       state.showUI ? _menuAnim.forward() : _menuAnim.reverse();
     }
 
@@ -310,7 +356,7 @@ class _ViewerScreenState extends ConsumerState<ViewerScreen>
                       notifier.toggleUI();
                     }
                   },
-                  // モバイルのみ：縦スワイプで同フォルダ内の前/次の本へ遷移する
+                  // モバイルのみ：縦スワイプで同ディレクトリ内の前/次の本へ遷移する
                   // （↑/↓キーのswitchBookとマッピングを揃える。上スワイプ＝
                   // 次の本＝↓キー、下スワイプ＝前の本＝↑キー）。ズーム中は
                   // パン操作を優先するためスキップする
@@ -373,10 +419,8 @@ class _ViewerScreenState extends ConsumerState<ViewerScreen>
             AnimatedBuilder(
               animation: _menuCurve,
               builder: (context, _) {
-                final t = _menuCurve.value;
-                final slideDistance = kViewerBottomMenuHeight +
-                    (isMobilePlatform ? _kMobileNavRowExtraHeight : 0.0) +
-                    10;
+                final t = _menuFollowing ? _menuAnim.value : _menuCurve.value;
+                final slideDistance = _menuSlideDistance;
                 // ビューアはシステムナビゲーションバーをイマーシブモードで
                 // 隠しているため、ここでのMediaQuery.padding.bottomは常に0を
                 // 返してしまう。バーがある他のページと下端の座標を揃えるため、
@@ -387,10 +431,46 @@ class _ViewerScreenState extends ConsumerState<ViewerScreen>
                   bottom: -slideDistance + slideDistance * t + navBarLift * t,
                   left: 0,
                   right: 0,
-                  child: _buildBottomMenu(settings, state, notifier),
+                  // 出ている間は、メニュー自体を下へ引いて隠せる
+                  // （表示の切り替えで子の構成が変わらないよう、常に包み、隠れている間は
+                  // ハンドラだけ外す）
+                  child: !isMobilePlatform
+                      ? _buildBottomMenu(settings, state, notifier)
+                      : GestureDetector(
+                          onVerticalDragStart:
+                              state.showUI ? (_) => _menuDragStart() : null,
+                          onVerticalDragUpdate:
+                              state.showUI ? _menuDragUpdate : null,
+                          onVerticalDragEnd: state.showUI
+                              ? (d) => _menuDragEnd(
+                                  d.primaryVelocity ?? 0, notifier)
+                              : null,
+                          onVerticalDragCancel: state.showUI
+                              ? () => _menuDragEnd(0, notifier)
+                              : null,
+                          child: _buildBottomMenu(settings, state, notifier),
+                        ),
                 );
               },
             ),
+            // 隠れている間は、画面の下端から上へ引いてメニューを出せる。
+            // タップは下のページ送りへ通し、縦ドラッグだけを受ける
+            if (isMobilePlatform && !state.showUI)
+              Positioned(
+                left: 0,
+                right: 0,
+                bottom: 0,
+                height: _kMenuPullEdgeHeight +
+                    (Platform.isAndroid ? SystemNavBarInset.bottom : 0.0),
+                child: GestureDetector(
+                  behavior: HitTestBehavior.translucent,
+                  onVerticalDragStart: (_) => _menuDragStart(),
+                  onVerticalDragUpdate: _menuDragUpdate,
+                  onVerticalDragEnd: (d) =>
+                      _menuDragEnd(d.primaryVelocity ?? 0, notifier),
+                  onVerticalDragCancel: () => _menuDragEnd(0, notifier),
+                ),
+              ),
           ]),
         ),
       ),

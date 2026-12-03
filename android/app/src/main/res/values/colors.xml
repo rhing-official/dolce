@@ -1,4 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <color name="ic_launcher_background">#FFFFFF</color>
+    <!-- 起動スプラッシュの背景。OSの外観に合わせる（ダークは版画UIのダーク背景と同じ値） -->
+    <color name="splash_background">#FFFFFF</color>
 </resources>

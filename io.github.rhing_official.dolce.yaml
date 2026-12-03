@@ -39,7 +39,7 @@ modules:
         url: https://gitlab.freedesktop.org/poppler/poppler.git
         tag: poppler-24.04.0
 
-  # 2. フォルダ選択用ツール（zenity）
+  # 2. ディレクトリ選択用ツール（zenity）
   - name: zenity
     buildsystem: meson
     sources:

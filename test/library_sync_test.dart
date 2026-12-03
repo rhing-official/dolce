@@ -1,4 +1,5 @@
 import 'dart:io';
+import 'dart:typed_data';
 import 'package:archive/archive.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -78,6 +79,52 @@ void main() {
     final one = books.where((b) => b.filePath.endsWith('/1.cbz')).toList();
     expect(one.length, 1);
     expect(one.single.lastPage, 7);
+  });
+
+  test('同期中にcancelSyncすると中止され、isSyncingとpendingが戻る', () async {
+    final container = ProviderContainer();
+    addTearDown(container.dispose);
+    final notifier = container.read(libraryProvider.notifier);
+    final running = notifier.syncAll();
+    notifier.cancelSync();
+    final result = await running;
+    expect(result.cancelled, isTrue);
+    final state = container.read(libraryProvider);
+    expect(state.isSyncing, isFalse);
+    expect(state.pending, isEmpty);
+    // 中止の後でも、再度の同期は最後まで走り、4冊が登録される
+    final again = await notifier.syncAll();
+    expect(again.cancelled, isFalse);
+    expect(Hive.box<Book>('books').length, 4);
+  });
+
+  test('syncDirectoryは直下だけを確認し、追加・削除・中身の変更を検知する', () async {
+    final container = ProviderContainer();
+    addTearDown(container.dispose);
+    final notifier = container.read(libraryProvider.notifier);
+    await notifier.syncAll();
+    expect(Hive.box<Book>('books').length, 4);
+
+    Uint8List cbz() => Uint8List.fromList(ZipEncoder()
+        .encode(Archive()..addFile(ArchiveFile('p1.png', 3, [0, 1, 2])))!);
+    Directory('${library.path}/sub').createSync();
+    File('${library.path}/sub/5.cbz').writeAsBytesSync(cbz());
+    File('${library.path}/6.cbz').writeAsBytesSync(cbz());
+    File('${library.path}/1.cbz').deleteSync();
+    File('${library.path}/2.cbz').writeAsBytesSync(cbz()); // 同名で中身が違う
+
+    final r = await notifier.syncDirectory('s1', library.path);
+    expect(r.added, 1); // 6.cbzだけ。sub配下は対象外
+    expect(r.removed, 1); // 1.cbz
+    expect(r.updated, 1); // 2.cbz
+    final titles =
+        Hive.box<Book>('books').values.map((b) => b.title).toSet();
+    expect(titles, {'2', '3', '4', '6'});
+
+    // 全体の同期では、sub配下も見つかる
+    final all = await notifier.syncAll();
+    expect(all.added, 1);
+    expect(Hive.box<Book>('books').length, 5);
   });
 
   test('syncAllの間だけisSyncingがtrueになる（並行呼び出しでも1回）', () async {

@@ -35,7 +35,7 @@ class MobileTabSwitcher extends ConsumerWidget {
                 Padding(
                   padding: const EdgeInsets.fromLTRB(16, 4, 16, 8),
                   child: Row(children: [
-                    Text('タブ (${tabState.tabs.length})',
+                    Text(AppLocalizations.of(context)!.tabCountTitle(tabState.tabs.length),
                         style: const TextStyle(
                             fontSize: 16, fontWeight: FontWeight.bold)),
                   ]),

@@ -2,7 +2,7 @@
   "@@locale": "ja",
 
   "settings": "設定",
-  "@settings": {"description": "設定画面のタイトル・ナビゲーションポップアップの設定アイコンラベル"},
+  "@settings": {"description": "設定画面のタイトル・ナビゲーションの設定アイコンラベル"},
 
   "close": "閉じる",
   "cancel": "キャンセル",
@@ -16,7 +16,7 @@
 
   "fileCount": "{count} 個のファイル",
   "@fileCount": {
-    "description": "フォルダ/本棚カード右下に表示するファイル数",
+    "description": "ディレクトリ/本棚カード右下に表示するファイル数",
     "placeholders": {"count": {"type": "int"}}
   },
 
@@ -95,8 +95,8 @@
   "accentColorCopiedBanner": "コピーしました",
   "accentPresetDeleteMessage": "この色を削除しますか？",
   "accentPresetDeleteConfirm": "削除する",
-  "accentTextColorSection": "アクセント色の上の文字色",
-  "accentTextAuto": "自動（アクセントに合わせて黒/白）",
+  "accentTextColorSection": "アクセント上のフォントカラー",
+  "accentTextAuto": "自動",
   "accentTextBlack": "黒",
   "accentTextWhite": "白",
   "autoPageStart": "自動めくりを開始",
@@ -158,15 +158,43 @@
   "middleClickStayOnCurrentTab": "元のタブに留まる",
   "middleClickStayOnCurrentTabSubtitle": "新しいタブはバックグラウンドで開かれます",
 
-  "mobileNavIconsSection": "ナビゲーションポップアップの表示アイコン",
-  "mobileNavIconsHint": "チェックを外したアイコンはポップアップ右端のメニューに収納されます。ドラッグで並び順を変更できます",
+  "mobileNavIconsSection": "ナビゲーションの表示アイコン",
+  "mobileNavIconsLimit": "この端末で表示できるのは最大{count}個です。上限まで選ぶと、他のアイコンは選べなくなります",
+  "@mobileNavIconsLimit": {
+    "description": "ナビゲーションの表示アイコンの上限（端末の幅から計算）",
+    "placeholders": {"count": {"type": "int"}}
+  },
+  "mobileNavIconsHint": "チェックを外したアイコンはナビゲーション右端のメニューに収納されます。ドラッグで並び順を変更できます",
 
-  "themeSection": "テーマ",
+  "themeSection": "外観",
   "themeSystem": "システム設定に従う",
   "themeLight": "ライトモード",
   "themeDark": "ダークモード",
 
   "languageSection": "言語",
   "languageJapanese": "日本語",
-  "languageEnglish": "English"
+  "languageEnglish": "English",
+
+  "syncCancelledBanner": "読み込みを中止しました",
+  "syncNoChangesBanner": "変更はありませんでした",
+  "syncUpdatedBanner": "更新しました（追加{added}件 / 更新{updated}件 / 削除{removed}件）",
+  "@syncUpdatedBanner": {
+    "description": "F5・更新ボタンで同期が終わった時のバナー",
+    "placeholders": {"added": {"type": "int"}, "updated": {"type": "int"}, "removed": {"type": "int"}}
+  },
+  "shelfPickCancelledBanner": "ディレクトリ選択がキャンセルされました",
+  "shelfAddedBanner": "本棚を追加しました: {name}",
+  "@shelfAddedBanner": {
+    "placeholders": {"name": {"type": "String"}}
+  },
+  "errorOccurredBanner": "エラーが発生しました: {error}",
+  "@errorOccurredBanner": {
+    "placeholders": {"error": {"type": "String"}}
+  },
+  "tabCountTitle": "タブ ({count})",
+  "@tabCountTitle": {
+    "description": "モバイルのタブ一覧シートの見出し",
+    "placeholders": {"count": {"type": "int"}}
+  },
+  "searchEnterKeyword": "キーワードを入力してください"
 }

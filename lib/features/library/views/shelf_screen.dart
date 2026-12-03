@@ -36,7 +36,11 @@ class _ShelfScreenState extends ConsumerState<ShelfScreen> {
   // 矢印キーでの連続移動を妨げる副作用が起きるため
   int? _highlightIndex;
   int _columns = 1;
-  final Map<int, GlobalKey> _itemKeys = {};
+  // 項目ごとのキー。並びが変わっても、同じ項目には同じキーが付くよう、IDで引く
+  final Map<String, GlobalKey> _itemKeys = {};
+  List<String> _currentIds = const [];
+  // 前回のbuildで並んでいた項目のID。今回新しく現れた項目だけ、出現アニメーションを付ける
+  Set<String>? _knownIds;
   String? _lastPath;
 
   void _moveHighlight(int length, int delta) {
@@ -47,7 +51,10 @@ class _ShelfScreenState extends ConsumerState<ShelfScreen> {
           : (_highlightIndex! + delta).clamp(0, length - 1);
     });
     WidgetsBinding.instance.addPostFrameCallback((_) {
-      final ctx = _itemKeys[_highlightIndex]?.currentContext;
+      final i = _highlightIndex;
+      final ctx = i == null || i >= _currentIds.length
+          ? null
+          : _itemKeys[_currentIds[i]]?.currentContext;
       if (ctx != null) {
         Scrollable.ensureVisible(ctx,
             alignment: 0.5, duration: const Duration(milliseconds: 150));
@@ -71,7 +78,10 @@ class _ShelfScreenState extends ConsumerState<ShelfScreen> {
   @override
   void didUpdateWidget(covariant ShelfScreen oldWidget) {
     super.didUpdateWidget(oldWidget);
-    if (!oldWidget.isActive && widget.isActive) _focusNode.requestFocus();
+    if (!oldWidget.isActive && widget.isActive) {
+      _focusNode.requestFocus();
+      if (_lastPath != null) _requestDirectorySync(_lastPath!);
+    }
   }
 
   @override
@@ -79,6 +89,13 @@ class _ShelfScreenState extends ConsumerState<ShelfScreen> {
     _scrollController.dispose();
     _focusNode.dispose();
     super.dispose();
+  }
+
+  void _requestDirectorySync(String path) {
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
+      ref.read(libraryProvider.notifier).syncDirectory(widget.shelfId, path);
+    });
   }
 
   void _scrollByPage(bool up) {
@@ -112,12 +129,55 @@ class _ShelfScreenState extends ConsumerState<ShelfScreen> {
           SortUtils.compareNatural(folderDisplayName(a), folderDisplayName(b)));
 
     final allIds = [...subFolders, ...currentBooks.map((b) => b.id)];
+    _currentIds = allIds;
+    // 同期中でまだ登録されていない本。入るディレクトリと並び位置はパスから
+    // 分かるので、その位置にスケルトンを置く（登録済みの本は含まれない）
+    final pendingHere = state.isSyncing
+        ? state.pending.where((pb) => pb.shelfId == widget.shelfId).toList()
+        : const <PendingBook>[];
+    final pendingFolders = {
+      for (final pb in pendingHere)
+        if (pendingChildFolder(pb.file, currentPath) case final f?) f
+    }..removeAll(subFolders);
+    final pendingBooks = pendingHere
+        .where((pb) => scannedFileIsAtFolder(pb.file, currentPath))
+        .map((pb) => pb.file.name)
+        .toList()
+      ..sort(SortUtils.compareNatural);
+    // 表示順の並び。値は実体の項目の添字（allIds内）で、nullはスケルトン
+    final displayFolders = <({String name, int? real})>[
+      for (var i = 0; i < subFolders.length; i++)
+        (name: folderDisplayName(subFolders[i]), real: i),
+      for (final f in pendingFolders) (name: folderDisplayName(f), real: null),
+    ]..sort((a, b) => SortUtils.compareNatural(a.name, b.name));
+    final displayBooks = <({String name, int? real})>[
+      for (var i = 0; i < currentBooks.length; i++)
+        (name: currentBooks[i].title, real: subFolders.length + i),
+    ];
+    for (final name in pendingBooks) {
+      final at = displayBooks
+          .indexWhere((e) => SortUtils.compareNatural(e.name, name) > 0);
+      displayBooks.insert(
+          at < 0 ? displayBooks.length : at, (name: name, real: null));
+    }
+    final displayReal = [
+      ...displayFolders.map((e) => e.real),
+      ...displayBooks.map((e) => e.real),
+    ];
 
     if (_lastPath != currentPath) {
       _lastPath = currentPath;
       _highlightIndex = null;
       _itemKeys.clear();
+      _knownIds = null;
+      // 開いた階層を、先に素早く確認して確定させる
+      if (widget.isActive) _requestDirectorySync(currentPath);
     }
+    final known = _knownIds;
+    final newIds = known == null
+        ? const <String>{}
+        : allIds.where((id) => !known.contains(id)).toSet();
+    _knownIds = allIds.toSet();
 
     void activateHighlighted() {
       final idx = _highlightIndex;
@@ -195,7 +255,14 @@ class _ShelfScreenState extends ConsumerState<ShelfScreen> {
             final cols = ((constraints.maxWidth - 48) / 240).ceil();
             _columns = cols < 1 ? 1 : cols;
             // 同期中で表示する項目がまだ無い間は、カードの形のスケルトンを出す
-            if (state.isSyncing && allIds.isEmpty) return const SkeletonGrid();
+            if (state.isSyncing && displayReal.isEmpty) {
+              return const SkeletonGrid();
+            }
+            final keyToDisplayIndex = <Key, int>{
+              for (var i = 0; i < displayReal.length; i++)
+                if (displayReal[i] case final r?)
+                  if (_itemKeys[allIds[r]] case final k?) k: i
+            };
             return SkeletonScope(
                 child: GridView.builder(
               controller: _scrollController,
@@ -205,24 +272,39 @@ class _ShelfScreenState extends ConsumerState<ShelfScreen> {
                   childAspectRatio: 0.7,
                   crossAxisSpacing: 20,
                   mainAxisSpacing: 20),
-              itemCount: subFolders.length + currentBooks.length,
-              itemBuilder: (context, index) {
-                final itemKey = _itemKeys.putIfAbsent(index, () => GlobalKey());
+              itemCount: displayReal.length,
+              // 項目が消えて並びが詰まる時、各項目をキーで追跡して状態を保つ
+              findChildIndexCallback: (key) {
+                final i = keyToDisplayIndex[key];
+                return i;
+              },
+              itemBuilder: (context, displayIndex) {
+                final real = displayReal[displayIndex];
+                if (real == null) return const SkeletonCard();
+                final index = real;
+                final id = allIds[index];
+                final itemKey = _itemKeys.putIfAbsent(id, () => GlobalKey());
                 if (index < subFolders.length) {
-                  return _FolderItem(
+                  return _ReflowItem(
                       key: itemKey,
-                      path: subFolders[index],
-                      shelfId: widget.shelfId,
-                      index: index,
-                      allIds: allIds,
-                      highlighted: index == _highlightIndex);
+                      id: id,
+                      appear: newIds.contains(id),
+                      child: _FolderItem(
+                          path: subFolders[index],
+                          shelfId: widget.shelfId,
+                          index: index,
+                          allIds: allIds,
+                          highlighted: index == _highlightIndex));
                 }
-                return _BookItem(
+                return _ReflowItem(
                     key: itemKey,
-                    book: currentBooks[index - subFolders.length],
-                    index: index,
-                    allIds: allIds,
-                    highlighted: index == _highlightIndex);
+                    id: id,
+                    appear: newIds.contains(id),
+                    child: _BookItem(
+                        book: currentBooks[index - subFolders.length],
+                        index: index,
+                        allIds: allIds,
+                        highlighted: index == _highlightIndex));
               },
             ));
           }),
@@ -233,7 +315,7 @@ class _ShelfScreenState extends ConsumerState<ShelfScreen> {
 }
 
 // 複数選択中に、選択済みの項目を右クリック（長押し）した場合はこちらを優先する。
-// お気に入り切替/削除を選択中の全項目（本・フォルダ混在）にまとめて適用する。
+// お気に入り切替/削除を選択中の全項目（本・ディレクトリ混在）にまとめて適用する。
 Future<bool> _showBatchMenuIfApplicable({
   required BuildContext context,
   required WidgetRef ref,
@@ -281,13 +363,18 @@ Future<bool> _showBatchMenuIfApplicable({
       }
       break;
     case 'delete':
-      var allSucceeded = true;
-      for (final b in selectedBooks) {
-        if (!await notifier.removeBook(b.id)) allSucceeded = false;
-      }
-      for (final path in selectedFolderPaths) {
-        if (!await notifier.removeFolder(shelfId, path)) allSucceeded = false;
-      }
+      final allSucceeded = await animatedRemove(
+          ref, [...selectedBooks.map((b) => b.id), ...selectedFolderPaths],
+          () async {
+        var ok = true;
+        for (final b in selectedBooks) {
+          if (!await notifier.removeBook(b.id)) ok = false;
+        }
+        for (final path in selectedFolderPaths) {
+          if (!await notifier.removeFolder(shelfId, path)) ok = false;
+        }
+        return ok;
+      });
       ref.read(selectionProvider.notifier).clear();
       if (!allSucceeded && context.mounted) {
         showAppBanner(context, AppLocalizations.of(context)!.deleteFailed);
@@ -303,7 +390,7 @@ class _FolderItem extends ConsumerStatefulWidget {
   final List<String> allIds;
   final bool highlighted;
   const _FolderItem(
-      {super.key,
+      {
       required this.path,
       required this.shelfId,
       required this.index,
@@ -354,9 +441,12 @@ class _FolderItemState extends ConsumerState<_FolderItem> {
       ),
     );
     if (confirm == true) {
-      final success = await ref
-          .read(libraryProvider.notifier)
-          .removeFolder(widget.shelfId, widget.path);
+      final success = await animatedRemove(
+          ref,
+          [widget.path],
+          () => ref
+              .read(libraryProvider.notifier)
+              .removeFolder(widget.shelfId, widget.path));
       if (!success && mounted) {
         showAppBanner(context, loc.deleteFailed);
       }
@@ -586,7 +676,7 @@ class _BookItem extends ConsumerStatefulWidget {
   final List<String> allIds;
   final bool highlighted;
   const _BookItem(
-      {super.key,
+      {
       required this.book,
       required this.index,
       required this.allIds,
@@ -631,8 +721,8 @@ class _BookItemState extends ConsumerState<_BookItem> {
         ref.read(libraryProvider.notifier).toggleBookFavorite(widget.book);
         break;
       case 'delete':
-        final success =
-            await ref.read(libraryProvider.notifier).removeBook(widget.book.id);
+        final success = await animatedRemove(ref, [widget.book.id],
+            () => ref.read(libraryProvider.notifier).removeBook(widget.book.id));
         if (!success && mounted) {
           showAppBanner(context, loc.deleteFailed);
         }
@@ -730,19 +820,112 @@ class _BookItemState extends ConsumerState<_BookItem> {
         )),
         Padding(
             padding: const EdgeInsets.symmetric(horizontal: 4.0, vertical: 4.0),
-            child: Tooltip(
-              message: widget.book.title,
-              child: SizedBox(
-                height: 48,
-                child: Text(widget.book.title,
-                    textAlign: TextAlign.center,
-                    style: const TextStyle(
-                        fontSize: 13, fontWeight: FontWeight.w500, height: 1.1),
-                    maxLines: 3,
-                    overflow: TextOverflow.ellipsis),
-              ),
+            child: SizedBox(
+              height: 48,
+              child: Text(widget.book.title,
+                  textAlign: TextAlign.center,
+                  style: const TextStyle(
+                      fontSize: 13, fontWeight: FontWeight.w500, height: 1.1),
+                  maxLines: 3,
+                  overflow: TextOverflow.ellipsis),
             )),
       ]),
+    );
+  }
+}
+
+/// 削除の確定前に、消える項目をフェードアウトさせるための、項目IDの集合
+final removingIdsProvider = StateProvider<Set<String>>((ref) => const {});
+
+const _kReflowDuration = Duration(milliseconds: 260);
+// 追加・削除の項目が滑る距離
+const double _kSlideDistance = 40;
+
+/// [ids]の項目を縮小しながら消すアニメーションを見せてから[action]を実行する。
+/// 項目が実際に消えた後は、残りの項目が[_ReflowItem]で滑らかに詰まる
+Future<bool> animatedRemove(
+    WidgetRef ref, Iterable<String> ids, Future<bool> Function() action) async {
+  final notifier = ref.read(removingIdsProvider.notifier);
+  notifier.state = {...notifier.state, ...ids};
+  await Future<void>.delayed(const Duration(milliseconds: 200));
+  try {
+    return await action();
+  } finally {
+    notifier.state = notifier.state.difference(ids.toSet());
+  }
+}
+
+/// グリッドの1項目を包む。①削除予定ならフェードアウト、②並び位置が変わったら
+/// 元の位置から新しい位置へ滑らせる（スクロールによる見た目の移動は含めない）
+class _ReflowItem extends ConsumerStatefulWidget {
+  final String id;
+  final bool appear; // 今回新しく現れた項目か（最初の1回だけ出現アニメーションを付ける）
+  final Widget child;
+  const _ReflowItem(
+      {super.key,
+      required this.id,
+      required this.child,
+      this.appear = false});
+  @override
+  ConsumerState<_ReflowItem> createState() => _ReflowItemState();
+}
+
+class _ReflowItemState extends ConsumerState<_ReflowItem>
+    with SingleTickerProviderStateMixin {
+  late final AnimationController _c =
+      AnimationController(vsync: this, duration: _kReflowDuration);
+  Offset? _lastPos; // スクロール量を足した、中身の座標系での位置
+  Offset _from = Offset.zero; // 新しい位置から見た、アニメーション開始時のずれ
+
+  Offset get _offset =>
+      _from * (1 - Curves.easeOutCubic.transform(_c.value));
+
+  @override
+  void dispose() {
+    _c.dispose();
+    super.dispose();
+  }
+
+  void _trackPosition() {
+    if (!mounted) return;
+    final box = context.findRenderObject();
+    if (box is! RenderBox || !box.attached || !box.hasSize) return;
+    final scroll = Scrollable.maybeOf(context)?.position.pixels ?? 0;
+    final pos = box.localToGlobal(Offset.zero) + Offset(0, scroll);
+    final last = _lastPos;
+    _lastPos = pos;
+    if (last == null || (last - pos).distance < 1) return;
+    // 途中で再度動く時は、今見えている位置から続ける
+    _from = last + _offset - pos;
+    _c.forward(from: 0);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final removing = ref.watch(removingIdsProvider).contains(widget.id);
+    WidgetsBinding.instance.addPostFrameCallback((_) => _trackPosition());
+    return AnimatedBuilder(
+      animation: _c,
+      builder: (_, child) => Transform.translate(offset: _offset, child: child),
+      // 削除予定の項目は、下へ滑りながら消える。追加された項目は、下から滑って現れる
+      child: TweenAnimationBuilder<double>(
+        tween: Tween(end: removing ? 1 : 0),
+        duration: const Duration(milliseconds: 200),
+        curve: Curves.easeIn,
+        builder: (_, out, child) => Transform.translate(
+            offset: Offset(0, _kSlideDistance * out),
+            child: Opacity(opacity: 1 - out, child: child)),
+        child: TweenAnimationBuilder<double>(
+          // beginは最初のbuildでしか使われないので、後から再buildされても再生されない
+          tween: Tween(begin: widget.appear ? 0 : 1, end: 1),
+          duration: _kReflowDuration,
+          curve: Curves.easeOutCubic,
+          builder: (_, t, child) => Transform.translate(
+              offset: Offset(0, _kSlideDistance * (1 - t)),
+              child: Opacity(opacity: t, child: child)),
+          child: IgnorePointer(ignoring: removing, child: widget.child),
+        ),
+      ),
     );
   }
 }

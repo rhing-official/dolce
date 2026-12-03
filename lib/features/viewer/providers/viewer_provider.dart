@@ -352,6 +352,11 @@ class ViewerNotifier extends StateNotifier<ReadState> {
 
   void toggleUI() => state = state.copyWith(showUI: !state.showUI);
 
+  void setUI(bool show) {
+    if (state.showUI == show) return;
+    state = state.copyWith(showUI: show);
+  }
+
   @override
   void dispose() {
     _autoTimer?.cancel();

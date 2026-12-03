@@ -9,7 +9,7 @@ typedef LibrarySearchResults = ({
   List<(Shelf, String)> folders,
 });
 
-// 書籍タイトル・フォルダ名を対象にライブラリ全体を検索する。デスクトップの
+// 書籍タイトル・ディレクトリ名を対象にライブラリ全体を検索する。デスクトップの
 // サイドバー検索・モバイルの検索画面の両方から呼ばれる共通ロジック
 LibrarySearchResults searchLibrary(LibraryState state, String rawQuery) {
   final query = rawQuery.trim().toLowerCase();

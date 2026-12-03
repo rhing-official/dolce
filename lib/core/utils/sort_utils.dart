@@ -1,7 +1,7 @@
 import '../../features/library/models/book.dart';
 
 class SortUtils {
-  /// フォルダ内の本を並べ替えて返す。ComicInfo.xmlの巻数は、全冊が持っている
+  /// ディレクトリ内の本を並べ替えて返す。ComicInfo.xmlの巻数は、全冊が持っている
   /// 時だけ並びに使う（1冊だけ持つ本が、タイトル順では後ろでも先頭に来て
   /// 表紙に採用されてしまうのを防ぐ）
   static List<Book> sortBooks(List<Book> books) {
@@ -19,7 +19,7 @@ class SortUtils {
     }
     final byTitle = compareNatural(a.title, b.title);
     if (byTitle != 0) return byTitle;
-    // タイトルが同名の本（別シリーズのフォルダにある巻数のみのファイル名
+    // タイトルが同名の本（別シリーズのディレクトリにある巻数のみのファイル名
     // "01.cbz" 等）が多いシェルフでは、ここまでの比較が0を返す（＝厳密な
     // 全順序ではない）ケースが珍しくない。List.sort()は安定ソートを保証
     // しないため、これを放置すると同名グループ内の並び順が実行毎に変わり

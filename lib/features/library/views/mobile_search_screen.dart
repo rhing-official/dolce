@@ -45,7 +45,7 @@ class _MobileSearchScreenState extends ConsumerState<MobileSearchScreen> {
       ),
       body: _query.trim().isEmpty
           ? Center(
-              child: Text('キーワードを入力してください',
+              child: Text(loc.searchEnterKeyword,
                   style: TextStyle(color: colorScheme.onSurfaceVariant)))
           : (results.folders.isEmpty && results.books.isEmpty)
               ? Center(

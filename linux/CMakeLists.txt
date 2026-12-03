@@ -5,9 +5,10 @@ project(runner LANGUAGES CXX)
 # The name of the executable created for the application. Change this to change
 # the on-disk name of your application.
 set(BINARY_NAME "dolce")
-# The unique GTK application identifier for this application. See:
+# GTKのアプリID。Flatpakのapp-idと.desktopのファイル名（io.github.rhing_official.dolce）に
+# 揃える。食い違うと、WaylandやFlatpakでウィンドウと.desktopを照合できず、アイコンが出ない。See:
 # https://wiki.gnome.org/HowDoI/ChooseApplicationID
-set(APPLICATION_ID "io.github.rhing.dolce")
+set(APPLICATION_ID "io.github.rhing_official.dolce")
 
 # Explicitly opt in to modern CMake behaviors to avoid warnings with recent
 # versions of CMake.
@@ -112,6 +113,11 @@ install(TARGETS ${BINARY_NAME} RUNTIME DESTINATION "${CMAKE_INSTALL_PREFIX}"
   COMPONENT Runtime)
 
 install(FILES "${FLUTTER_ICU_DATA_FILE}" DESTINATION "${INSTALL_BUNDLE_DATA_DIR}"
+  COMPONENT Runtime)
+
+# ウィンドウのアイコン（my_application.ccが data/icon.png を読む）
+install(FILES "${CMAKE_CURRENT_SOURCE_DIR}/../icon/dolce-256.png"
+  DESTINATION "${INSTALL_BUNDLE_DATA_DIR}" RENAME "icon.png"
   COMPONENT Runtime)
 
 install(FILES "${FLUTTER_LIBRARY}" DESTINATION "${INSTALL_BUNDLE_LIB_DIR}"

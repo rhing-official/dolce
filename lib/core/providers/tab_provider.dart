@@ -400,10 +400,10 @@ class TabNotifier extends StateNotifier<TabState> {
     }
   }
 
-  // switchBook()（同フォルダ内の前後の本への横移動）専用。openBook()と違い
+  // switchBook()（同ディレクトリ内の前後の本への横移動）専用。openBook()と違い
   // 新しい履歴エントリをpushせず、現在位置のエントリを差し替える。本を
   // 何冊渡っても履歴の深さが増えないため、戻るボタン(undo)は常に1回で
-  // 元のフォルダ（1つ上の階層）に戻れる
+  // 元のディレクトリ（1つ上の階層）に戻れる
   void switchBookInPlace(String bookId, String title,
       {String? currentShelfId, String? currentPath, List<String>? segments}) {
     final existingIndex = state.tabs.indexWhere((t) => t.bookId == bookId);

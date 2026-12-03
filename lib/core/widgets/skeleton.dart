@@ -99,7 +99,7 @@ class SkeletonBox extends StatelessWidget {
   }
 }
 
-/// サムネ付きカード（フォルダ・本）の形のスケルトン。本棚グリッドの1マス分。
+/// サムネ付きカード（ディレクトリ・本）の形のスケルトン。本棚グリッドの1マス分。
 class SkeletonCard extends StatelessWidget {
   const SkeletonCard({super.key});
 

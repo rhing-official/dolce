@@ -13,6 +13,22 @@ import 'swipe_tab_switch_area.dart';
 
 const double kMobileNavPopupHeight = 52;
 
+// アイコンボタン1個の最小幅（IconButtonの既定）。並べられる個数はこれで決まる
+const double kMobileNavButtonWidth = 48;
+
+// 本棚用のピルが、画面の左右に取る余白と枠の合計（[MobileNavPopup]の
+// SafeArea minimum左12+右16に、枠・内側の余白の見込み8を足した値）
+const double kMobileNavPillInset = 36;
+
+/// 幅[width]に、アイコン[total]個のうち何個まで並べられるか。全部が収まるなら
+/// [total]個、収まらなければ、ハンバーガーメニューの1個分を引いた数。
+/// 幅が狭い端末ごとの上限を、固定値ではなく実際の幅から出すための関数
+int mobileNavVisibleLimit(double width, int total) {
+  final slots = (width / kMobileNavButtonWidth).floor();
+  if (slots >= total) return total;
+  return slots <= 1 ? 0 : slots - 1;
+}
+
 // アイコンID→(アイコン, ラベル)。設定画面の表示/並べ替えリストと、
 // ポップアップ本体([MobileNavIconRow])の両方から参照する共通定義。
 // ラベルは表示言語設定に応じて切り替えるため、constマップではなくcontext
@@ -101,9 +117,7 @@ class MobileNavIconRow extends ConsumerWidget {
         return _NavAction(
             icon: icon,
             label: label,
-            onPressed: libraryState.isSyncing
-                ? null
-                : () => refreshLibrary(context, ref));
+            onPressed: () => refreshLibrary(context, ref));
       case 'search':
         return _NavAction(
             icon: icon,
@@ -157,8 +171,6 @@ class MobileNavIconRow extends ConsumerWidget {
     final settings = ref.watch(settingsProvider);
     final hidden = settings.effectiveMobileNavHiddenIcons.toSet();
     final order = settings.effectiveMobileNavIconOrder;
-    final visibleIds = order.where((id) => !hidden.contains(id)).toList();
-    final hiddenIds = order.where((id) => hidden.contains(id)).toList();
     final color = iconColor ?? Theme.of(context).colorScheme.onSurface;
     final tabNotifier = ref.read(tabProvider.notifier);
 
@@ -167,18 +179,34 @@ class MobileNavIconRow extends ConsumerWidget {
       // 左スワイプで前のタブ、右スワイプで次のタブへジャンプする
       onSwipeLeft: tabNotifier.previousTab,
       onSwipeRight: tabNotifier.nextTab,
-      child: Row(
-        mainAxisAlignment: MainAxisAlignment.spaceEvenly,
-        children: [
-          for (final id in visibleIds)
-            _NavIconButton(action: _actionFor(context, ref, id), color: color),
-          if (hiddenIds.isNotEmpty)
-            _HamburgerButton(
-                hiddenIds: hiddenIds,
-                actionFor: (id) => _actionFor(context, ref, id),
-                color: color),
-        ],
-      ),
+      // 実際に使える幅で、並べられる個数を決める。設定より多く表示しようと
+      // するとピクセルエラーになるため、収まらない分は設定を書き換えずに、
+      // 描画時だけ後ろからハンバーガーメニューへ回す
+      child: LayoutBuilder(builder: (context, constraints) {
+        var visibleIds = order.where((id) => !hidden.contains(id)).toList();
+        if (constraints.hasBoundedWidth) {
+          final limit =
+              mobileNavVisibleLimit(constraints.maxWidth, order.length);
+          if (visibleIds.length > limit) {
+            visibleIds = visibleIds.take(limit).toList();
+          }
+        }
+        final shown = visibleIds.toSet();
+        final hiddenIds = order.where((id) => !shown.contains(id)).toList();
+        return Row(
+          mainAxisAlignment: MainAxisAlignment.spaceEvenly,
+          children: [
+            for (final id in visibleIds)
+              _NavIconButton(
+                  action: _actionFor(context, ref, id), color: color),
+            if (hiddenIds.isNotEmpty)
+              _HamburgerButton(
+                  hiddenIds: hiddenIds,
+                  actionFor: (id) => _actionFor(context, ref, id),
+                  color: color),
+          ],
+        );
+      }),
     );
   }
 }

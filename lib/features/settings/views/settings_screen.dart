@@ -409,6 +409,19 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                                   .colorScheme
                                   .onSurfaceVariant)),
                     ),
+                    Padding(
+                      padding: const EdgeInsets.fromLTRB(16, 0, 16, 8),
+                      child: Text(
+                          loc.mobileNavIconsLimit(mobileNavVisibleLimit(
+                              MediaQuery.sizeOf(context).shortestSide -
+                                  kMobileNavPillInset,
+                              settings.effectiveMobileNavIconOrder.length)),
+                          style: TextStyle(
+                              fontSize: 12,
+                              color: Theme.of(context)
+                                  .colorScheme
+                                  .onSurfaceVariant)),
+                    ),
                     _MobileNavIconSettingsList(
                         settings: settings, notifier: notifier),
                   ],
@@ -431,6 +444,11 @@ class _MobileNavIconSettingsList extends StatelessWidget {
   Widget build(BuildContext context) {
     final order = settings.effectiveMobileNavIconOrder;
     final hidden = settings.effectiveMobileNavHiddenIcons.toSet();
+    // 端末の幅で決まる上限。縦向きでも収まるよう、短辺で計算する
+    final limit = mobileNavVisibleLimit(
+        MediaQuery.sizeOf(context).shortestSide - kMobileNavPillInset,
+        order.length);
+    final shownCount = order.where((id) => !hidden.contains(id)).length;
     return ReorderableListView(
       shrinkWrap: true,
       physics: const NeverScrollableScrollPhysics(),
@@ -448,7 +466,10 @@ class _MobileNavIconSettingsList extends StatelessWidget {
             secondary: Icon(mobileNavIconMeta(context, id).$1),
             title: Text(mobileNavIconMeta(context, id).$2),
             value: !hidden.contains(id),
-            onChanged: (checked) {
+            // 上限までチェックされていたら、未チェックのものは選べない
+            onChanged: hidden.contains(id) && shownCount >= limit
+                ? null
+                : (checked) {
               final newHidden = Set<String>.from(hidden);
               checked == true ? newHidden.remove(id) : newHidden.add(id);
               notifier.state =

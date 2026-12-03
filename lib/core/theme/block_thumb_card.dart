@@ -1,7 +1,7 @@
 import 'package:flutter/material.dart';
 import 'block_theme.dart';
 
-// サムネイル付きカード（フォルダ・本・タブ）の外枠。黒（ダークは明るい線）の
+// サムネイル付きカード（ディレクトリ・本・タブ）の外枠。黒（ダークは明るい線）の
 // 太枠と硬い影を描き、選択中（highlighted）はアクセントの太枠にする。
 // 影が右・下へはみ出す分、呼び出し側のContainerのmarginで余白を取ること
 

@@ -82,7 +82,7 @@ enum LaunchTabBehavior {
   alwaysLibrary,
 }
 
-// ★追加：中クリックで書籍/フォルダを新しいタブで開いた時、そのまま新しい
+// ★追加：中クリックで書籍/ディレクトリを新しいタブで開いた時、そのまま新しい
 // タブへ自動的に切り替えるか、元のタブに留まるか
 @HiveType(typeId: 12)
 enum MiddleClickTabBehavior {

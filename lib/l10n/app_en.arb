@@ -82,7 +82,7 @@
   "accentColorCopiedBanner": "Copied",
   "accentPresetDeleteMessage": "Delete this colour?",
   "accentPresetDeleteConfirm": "Delete",
-  "accentTextColorSection": "Text colour on accent",
+  "accentTextColorSection": "Font colour on accent",
   "accentTextAuto": "Auto (black / white to suit the accent)",
   "accentTextBlack": "Black",
   "accentTextWhite": "White",
@@ -144,15 +144,25 @@
   "middleClickStayOnCurrentTab": "Stay on the Current Tab",
   "middleClickStayOnCurrentTabSubtitle": "The new tab opens in the background",
 
-  "mobileNavIconsSection": "Navigation Popup Icons",
-  "mobileNavIconsHint": "Unchecked icons are tucked into the menu on the right of the popup. Drag to reorder",
+  "mobileNavIconsSection": "Navigation Icons",
+  "mobileNavIconsLimit": "This device can show up to {count} icons. Once the limit is reached, the other icons cannot be selected",
+  "mobileNavIconsHint": "Unchecked icons are tucked into the menu on the right of the navigation. Drag to reorder",
 
-  "themeSection": "Theme",
+  "themeSection": "Appearance",
   "themeSystem": "Follow System Setting",
   "themeLight": "Light Mode",
   "themeDark": "Dark Mode",
 
   "languageSection": "Language",
   "languageJapanese": "日本語",
-  "languageEnglish": "English"
+  "languageEnglish": "English",
+
+  "syncCancelledBanner": "Loading stopped",
+  "syncNoChangesBanner": "No changes",
+  "syncUpdatedBanner": "Updated ({added} added / {updated} updated / {removed} removed)",
+  "shelfPickCancelledBanner": "Directory selection was cancelled",
+  "shelfAddedBanner": "Bookshelf added: {name}",
+  "errorOccurredBanner": "An error occurred: {error}",
+  "tabCountTitle": "Tabs ({count})",
+  "searchEnterKeyword": "Enter a keyword"
 }

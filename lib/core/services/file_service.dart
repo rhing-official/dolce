@@ -7,8 +7,8 @@ import 'package:docman/docman.dart';
 import 'package:path/path.dart' as p;
 
 // スキャンで見つかった1件分の情報。デスクトップでは実パスをそのまま扱うが、
-// AndroidはSAF(content://)のため、フォルダ単位のグルーピング（きょうだい本
-// 探索・お気に入りフォルダ・検索）に使う相対パスを別途持たせる
+// AndroidはSAF(content://)のため、ディレクトリ単位のグルーピング（きょうだい本
+// 探索・お気に入りディレクトリ・検索）に使う相対パスを別途持たせる
 class ScannedFile {
   final String path; // 実パス(desktop) or content:// URI(Android)。Book.filePathに保存する
   final String name; // 拡張子を除いた表示名。Book.titleに使う
@@ -32,10 +32,10 @@ class FileService {
       Platform.environment.containsKey('FLATPAK_ID');
 
   // Androidではpathがcontent:// URIになり、その末尾(basename)は本来の
-  // フォルダ名と一致しないため、選択したフォルダの表示名を別途返す
+  // ディレクトリ名と一致しないため、選択したディレクトリの表示名を別途返す
   Future<({String path, String name})?> pickFolder() async {
     if (Platform.isAndroid) {
-      // SAFの文書ピッカー。フォルダ選択と同時に永続的なアクセス権限が付与される
+      // SAFの文書ピッカー。ディレクトリ選択と同時に永続的なアクセス権限が付与される
       final dir = await DocMan.pick.directory();
       if (dir == null) return null;
       return (path: dir.uri, name: dir.name);
@@ -84,45 +84,88 @@ class FileService {
     }
   }
 
-  Future<List<ScannedFile>> scanFolder(String folderPath) async {
+  // statを同時に発行する数。1件ずつ待つと、ファイル数に比例して遅くなる
+  static const _kStatConcurrency = 32;
+
+  static bool _isBookExt(String ext) =>
+      ext == '.pdf' || ext == '.cbz' || ext == '.zip' || ext == '.epub';
+
+  /// [folderPath]以下の本を全て列挙する。[recursive]がfalseなら直下だけ
+  Future<List<ScannedFile>> scanFolder(String folderPath,
+      {bool recursive = true}) async {
     if (Platform.isAndroid) {
-      return _scanFolderAndroid(folderPath);
+      return _scanFolderAndroid(folderPath, '', recursive: recursive);
     }
-    final dir = Directory(folderPath);
+    return _scanLocal(folderPath, recursive: recursive);
+  }
+
+  /// 本棚[folderPath]の中の、[dirPath]直下の本だけを列挙する。
+  /// デスクトップの[dirPath]は実パス、Androidでは本棚ルートからの相対パス
+  Future<List<ScannedFile>> scanDirectory(
+      String folderPath, String dirPath) async {
+    if (Platform.isAndroid) {
+      return _scanFolderAndroid(folderPath, dirPath, recursive: false);
+    }
+    return _scanLocal(dirPath, recursive: false);
+  }
+
+  Future<List<ScannedFile>> _scanLocal(String path,
+      {required bool recursive}) async {
+    final dir = Directory(path);
     if (!await dir.exists()) return [];
-    final files = <ScannedFile>[];
+    final found = <File>[];
     try {
       await for (final entity
-          in dir.list(recursive: true, followLinks: false)) {
-        if (entity is File) {
-          final ext = p.extension(entity.path).toLowerCase();
-          if (ext == '.pdf' ||
-              ext == '.cbz' ||
-              ext == '.zip' ||
-              ext == '.epub') {
-            final stat = await entity.stat();
-            files.add(ScannedFile(
-                path: entity.path,
-                name: p.basenameWithoutExtension(entity.path),
-                ext: ext.substring(1),
-                size: stat.size,
-                modified: stat.modified));
-          }
+          in dir.list(recursive: recursive, followLinks: false)) {
+        if (entity is File &&
+            _isBookExt(p.extension(entity.path).toLowerCase())) {
+          found.add(entity);
         }
       }
     } catch (_) {
       // 権限エラーなどでスキャンが途中中断しても、それまでに集めたファイルは返す
     }
+    final files = <ScannedFile>[];
+    for (var i = 0; i < found.length; i += _kStatConcurrency) {
+      final chunk = found.skip(i).take(_kStatConcurrency).toList();
+      final stats = await Future.wait(chunk.map((f) async {
+        try {
+          return await f.stat();
+        } catch (_) {
+          return null;
+        }
+      }));
+      for (var j = 0; j < chunk.length; j++) {
+        final stat = stats[j];
+        if (stat == null) continue;
+        final path = chunk[j].path;
+        files.add(ScannedFile(
+            path: path,
+            name: p.basenameWithoutExtension(path),
+            ext: p.extension(path).toLowerCase().substring(1),
+            size: stat.size,
+            modified: stat.modified));
+      }
+    }
     return files;
   }
 
-  // SAFのlistDocuments()は直下の子のみを返すため、サブフォルダは自前で再帰する
-  Future<List<ScannedFile>> _scanFolderAndroid(String folderUri) async {
+  // SAFのlistDocuments()は直下の子のみを返すため、サブディレクトリは自前で再帰する
+  Future<List<ScannedFile>> _scanFolderAndroid(String folderUri, String subPath,
+      {required bool recursive}) async {
     final files = <ScannedFile>[];
     try {
-      final root = await DocumentFile.fromUri(folderUri);
-      if (root == null || !root.isDirectory) return [];
-      await _walkAndroidDir(root, '', files);
+      var dir = await DocumentFile.fromUri(folderUri);
+      if (dir == null || !dir.isDirectory) return [];
+      // サブディレクトリは、ルートから1階層ずつたどって探す
+      for (final seg in subPath.split('/').where((s) => s.isNotEmpty)) {
+        final next = (await dir!.listDocuments())
+            .where((c) => c.isDirectory && c.name == seg)
+            .firstOrNull;
+        if (next == null) return [];
+        dir = next;
+      }
+      await _walkAndroidDir(dir!, subPath, files, recursive: recursive);
     } catch (_) {
       // 権限エラーなどでスキャンが途中中断しても、それまでに集めたファイルは返す
     }
@@ -130,12 +173,13 @@ class FileService {
   }
 
   Future<void> _walkAndroidDir(
-      DocumentFile dir, String relPrefix, List<ScannedFile> out) async {
+      DocumentFile dir, String relPrefix, List<ScannedFile> out,
+      {bool recursive = true}) async {
     final children = await dir.listDocuments();
     for (final child in children) {
       final rel = relPrefix.isEmpty ? child.name : '$relPrefix/${child.name}';
       if (child.isDirectory) {
-        await _walkAndroidDir(child, rel, out);
+        if (recursive) await _walkAndroidDir(child, rel, out);
       } else {
         final ext = p.extension(child.name).toLowerCase();
         if (ext == '.pdf' ||
@@ -159,7 +203,7 @@ class FileService {
   /// 注意: Androidでdoc.read()はファイル全体をプラットフォームチャンネル経由で
   /// Uint8Listとして転送するため、大きなPDF/CBZ（数十MB）ではエンコード用の
   /// 直接バイトバッファ確保だけで実質2倍のメモリを要求しOutOfMemoryErrorで
-  /// アプリごと落ちる（実機で62冊のPDF小説フォルダを同期中に確認済み）。
+  /// アプリごと落ちる（実機で62冊のPDF小説ディレクトリを同期中に確認済み）。
   /// ページ描画やZIP展開のように大きい可能性があるファイルには使わず、
   /// 必ずmaterializeLocalFile()経由でローカルFile化してから扱うこと
   static Future<Uint8List> readBytes(String pathOrUri) async {

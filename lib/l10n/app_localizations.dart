@@ -98,7 +98,7 @@ abstract class AppLocalizations {
     Locale('ja')
   ];
 
-  /// 設定画面のタイトル・ナビゲーションポップアップの設定アイコンラベル
+  /// 設定画面のタイトル・ナビゲーションの設定アイコンラベル
   ///
   /// In ja, this message translates to:
   /// **'設定'**
@@ -158,7 +158,7 @@ abstract class AppLocalizations {
   /// **'お気に入りはまだありません'**
   String get noFavoritesYet;
 
-  /// フォルダ/本棚カード右下に表示するファイル数
+  /// ディレクトリ/本棚カード右下に表示するファイル数
   ///
   /// In ja, this message translates to:
   /// **'{count} 個のファイル'**
@@ -515,13 +515,13 @@ abstract class AppLocalizations {
   /// No description provided for @accentTextColorSection.
   ///
   /// In ja, this message translates to:
-  /// **'アクセント色の上の文字色'**
+  /// **'アクセント上のフォントカラー'**
   String get accentTextColorSection;
 
   /// No description provided for @accentTextAuto.
   ///
   /// In ja, this message translates to:
-  /// **'自動（アクセントに合わせて黒/白）'**
+  /// **'自動'**
   String get accentTextAuto;
 
   /// No description provided for @accentTextBlack.
@@ -815,19 +815,25 @@ abstract class AppLocalizations {
   /// No description provided for @mobileNavIconsSection.
   ///
   /// In ja, this message translates to:
-  /// **'ナビゲーションポップアップの表示アイコン'**
+  /// **'ナビゲーションの表示アイコン'**
   String get mobileNavIconsSection;
+
+  /// ナビゲーションの表示アイコンの上限（端末の幅から計算）
+  ///
+  /// In ja, this message translates to:
+  /// **'この端末で表示できるのは最大{count}個です。上限まで選ぶと、他のアイコンは選べなくなります'**
+  String mobileNavIconsLimit(int count);
 
   /// No description provided for @mobileNavIconsHint.
   ///
   /// In ja, this message translates to:
-  /// **'チェックを外したアイコンはポップアップ右端のメニューに収納されます。ドラッグで並び順を変更できます'**
+  /// **'チェックを外したアイコンはナビゲーション右端のメニューに収納されます。ドラッグで並び順を変更できます'**
   String get mobileNavIconsHint;
 
   /// No description provided for @themeSection.
   ///
   /// In ja, this message translates to:
-  /// **'テーマ'**
+  /// **'外観'**
   String get themeSection;
 
   /// No description provided for @themeSystem.
@@ -865,6 +871,54 @@ abstract class AppLocalizations {
   /// In ja, this message translates to:
   /// **'English'**
   String get languageEnglish;
+
+  /// No description provided for @syncCancelledBanner.
+  ///
+  /// In ja, this message translates to:
+  /// **'読み込みを中止しました'**
+  String get syncCancelledBanner;
+
+  /// No description provided for @syncNoChangesBanner.
+  ///
+  /// In ja, this message translates to:
+  /// **'変更はありませんでした'**
+  String get syncNoChangesBanner;
+
+  /// F5・更新ボタンで同期が終わった時のバナー
+  ///
+  /// In ja, this message translates to:
+  /// **'更新しました（追加{added}件 / 更新{updated}件 / 削除{removed}件）'**
+  String syncUpdatedBanner(int added, int updated, int removed);
+
+  /// No description provided for @shelfPickCancelledBanner.
+  ///
+  /// In ja, this message translates to:
+  /// **'ディレクトリ選択がキャンセルされました'**
+  String get shelfPickCancelledBanner;
+
+  /// No description provided for @shelfAddedBanner.
+  ///
+  /// In ja, this message translates to:
+  /// **'本棚を追加しました: {name}'**
+  String shelfAddedBanner(String name);
+
+  /// No description provided for @errorOccurredBanner.
+  ///
+  /// In ja, this message translates to:
+  /// **'エラーが発生しました: {error}'**
+  String errorOccurredBanner(String error);
+
+  /// モバイルのタブ一覧シートの見出し
+  ///
+  /// In ja, this message translates to:
+  /// **'タブ ({count})'**
+  String tabCountTitle(int count);
+
+  /// No description provided for @searchEnterKeyword.
+  ///
+  /// In ja, this message translates to:
+  /// **'キーワードを入力してください'**
+  String get searchEnterKeyword;
 }
 
 class _AppLocalizationsDelegate

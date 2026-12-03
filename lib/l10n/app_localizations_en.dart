@@ -232,7 +232,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get accentPresetDeleteConfirm => 'Delete';
 
   @override
-  String get accentTextColorSection => 'Text colour on accent';
+  String get accentTextColorSection => 'Font colour on accent';
 
   @override
   String get accentTextAuto => 'Auto (black / white to suit the accent)';
@@ -394,14 +394,19 @@ class AppLocalizationsEn extends AppLocalizations {
       'The new tab opens in the background';
 
   @override
-  String get mobileNavIconsSection => 'Navigation Popup Icons';
+  String get mobileNavIconsSection => 'Navigation Icons';
+
+  @override
+  String mobileNavIconsLimit(int count) {
+    return 'This device can show up to $count icons. Once the limit is reached, the other icons cannot be selected';
+  }
 
   @override
   String get mobileNavIconsHint =>
-      'Unchecked icons are tucked into the menu on the right of the popup. Drag to reorder';
+      'Unchecked icons are tucked into the menu on the right of the navigation. Drag to reorder';
 
   @override
-  String get themeSection => 'Theme';
+  String get themeSection => 'Appearance';
 
   @override
   String get themeSystem => 'Follow System Setting';
@@ -420,4 +425,36 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get languageEnglish => 'English';
+
+  @override
+  String get syncCancelledBanner => 'Loading stopped';
+
+  @override
+  String get syncNoChangesBanner => 'No changes';
+
+  @override
+  String syncUpdatedBanner(int added, int updated, int removed) {
+    return 'Updated ($added added / $updated updated / $removed removed)';
+  }
+
+  @override
+  String get shelfPickCancelledBanner => 'Directory selection was cancelled';
+
+  @override
+  String shelfAddedBanner(String name) {
+    return 'Bookshelf added: $name';
+  }
+
+  @override
+  String errorOccurredBanner(String error) {
+    return 'An error occurred: $error';
+  }
+
+  @override
+  String tabCountTitle(int count) {
+    return 'Tabs ($count)';
+  }
+
+  @override
+  String get searchEnterKeyword => 'Enter a keyword';
 }

@@ -892,15 +892,13 @@ class _PathBar extends ConsumerWidget {
             final syncing =
                 ref.watch(libraryProvider.select((s) => s.isSyncing));
             return IconButton(
-                tooltip: AppLocalizations.of(context)!.refresh,
                 icon: syncing
                     ? const SizedBox(
                         width: 16,
                         height: 16,
                         child: CircularProgressIndicator(strokeWidth: 2))
                     : const Icon(Icons.refresh, size: 18),
-                onPressed:
-                    syncing ? null : () => refreshLibrary(context, ref));
+                onPressed: () => refreshLibrary(context, ref));
           }),
           const SizedBox(width: 8),
           Expanded(

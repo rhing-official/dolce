@@ -6,3 +6,4 @@ Exec=dolce
 Icon=io.github.rhing_official.dolce
 Categories=Utility;
 Terminal=false
+StartupWMClass=dolce

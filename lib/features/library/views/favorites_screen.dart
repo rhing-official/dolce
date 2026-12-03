@@ -205,8 +205,8 @@ class _FavoritesScreenState extends ConsumerState<FavoritesScreen> {
 }
 
 // 複数選択中に、選択済みの項目を右クリック（長押し）した場合はこちらを優先する。
-// お気に入りタブでは「お気に入り解除」のみ選択中の全項目（本・フォルダ混在）に
-// まとめて適用する（削除はここでは扱わない。フォルダ/ファイルの削除は本棚タブの役割）
+// お気に入りタブでは「お気に入り解除」のみ選択中の全項目（本・ディレクトリ混在）に
+// まとめて適用する（削除はここでは扱わない。ディレクトリ/ファイルの削除は本棚タブの役割）
 Future<bool> _showFavBatchMenuIfApplicable({
   required BuildContext context,
   required WidgetRef ref,

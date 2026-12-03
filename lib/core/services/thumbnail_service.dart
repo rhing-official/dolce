@@ -35,6 +35,29 @@ class ThumbnailService {
   }
 
   /// 過去に元解像度のまま保存された大きなサムネイルを縮小する（一度だけ）
+  // 過去バージョンの大きなサムネの縮小を、済ませたかどうかの印。
+  // 起動のたびに全サムネを開いて調べないよう、ファイルで永続化する
+  Future<File> _shrinkMarker() async {
+    final dir = await getApplicationSupportDirectory();
+    return File(p.join(dir.path, 'dolce', 'thumbs_shrunk'));
+  }
+
+  Future<bool> isShrinkDone() async {
+    try {
+      return await (await _shrinkMarker()).exists();
+    } catch (_) {
+      return false;
+    }
+  }
+
+  Future<void> markShrinkDone() async {
+    try {
+      final f = await _shrinkMarker();
+      await f.parent.create(recursive: true);
+      await f.writeAsString('1');
+    } catch (_) {}
+  }
+
   Future<void> shrinkIfLarge(String thumbPath) async {
     try {
       final f = File(thumbPath);
