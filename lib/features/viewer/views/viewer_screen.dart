@@ -60,6 +60,14 @@ class _ViewerScreenState extends ConsumerState<ViewerScreen>
       TransformationController();
   final FocusNode _focusNode = FocusNode();
 
+  // InteractiveViewer自身のonInteractionStart/Update/Endで1本指スワイプを
+  // 検知するための状態。ジェスチャーアリーナで内側のScaleGestureRecognizerが
+  // 勝った場合のみ発火するため、外側GestureDetector.onVerticalDragEndの
+  // フォールバックとして並行して持つ（どちらが勝っても本の切替が機能する）
+  int _ivStartPointerCount = 0;
+  bool _ivSwipeCancelled = false;
+  bool _switchBookHandledForThisGesture = false;
+
   // 下部メニューバーのスライド(showUI)をAnimationControllerで駆動する。
   // ガラス効果(BackdropFilter)はスライド中の毎フレーム再計算が非常に重いため、
   // スライド中はブラー無しの不透明背景に切り替え、静止した時だけガラスにする
@@ -166,6 +174,67 @@ class _ViewerScreenState extends ConsumerState<ViewerScreen>
   void _restoreSystemUiIfAndroid() {
     if (!Platform.isAndroid) return;
     SystemChrome.setEnabledSystemUIMode(SystemUiMode.edgeToEdge);
+  }
+
+  // _transformationControllerの最新スケールを都度評価する。build()内の
+  // ローカル変数isZoomedは、そのビルド時点のスナップショットでしかなく、
+  // ジェスチャーのコールバックはビルドの外側で非同期に呼ばれるため、
+  // こちらを使わないと古い値を掴んだまま判定してしまう
+  bool isZoomedNow() =>
+      _transformationController.value.getMaxScaleOnAxis() > 1.01;
+
+  // モバイルのみ：InteractiveViewer自身のonInteractionStart/Update/Endで
+  // 1本指の縦スワイプを検知し、外側GestureDetector.onVerticalDragEndが
+  // ジェスチャーアリーナで負けて発火しなかった場合のフォールバックとして
+  // 同じswitchBookを呼ぶ（詳細はフィールド定義のコメント参照）
+  void _onViewerInteractionStart(ScaleStartDetails details) {
+    _ivStartPointerCount = details.pointerCount;
+    _ivSwipeCancelled = isZoomedNow() || details.pointerCount != 1;
+    _switchBookHandledForThisGesture = false;
+  }
+
+  void _onViewerInteractionUpdate(ScaleUpdateDetails details) {
+    // 途中で2本目の指が触れてピンチに変わったら、スワイプ候補から外す
+    if (details.pointerCount != 1) _ivSwipeCancelled = true;
+  }
+
+  void _onViewerInteractionEnd(
+      ScaleEndDetails details, ViewerNotifier notifier) {
+    final candidate = !_ivSwipeCancelled &&
+        _ivStartPointerCount == 1 &&
+        !isZoomedNow() &&
+        notifier.epub == null &&
+        !_switchBookHandledForThisGesture;
+    if (candidate) {
+      final velocityY = details.velocity.pixelsPerSecond.dy;
+      if (velocityY <= -kSwipeGestureVelocityThreshold) {
+        _switchBookHandledForThisGesture = true;
+        notifier.switchBook(true);
+      } else if (velocityY >= kSwipeGestureVelocityThreshold) {
+        _switchBookHandledForThisGesture = true;
+        notifier.switchBook(false);
+      }
+    }
+    // 未ズームなら、パン判定の間に紛れ込んだわずかな変換を単位行列へ戻す
+    if (!isZoomedNow()) {
+      _transformationController.value = Matrix4.identity();
+    }
+  }
+
+  // モバイルのみ：外側GestureDetector.onVerticalDragEndから呼ぶ。
+  // _onViewerInteractionEndと同じ判定・同じ共有フラグを使い、
+  // どちらが先に発火しても二重に本が切り替わらないようにする
+  void _handleVerticalSwipeFromOuter(
+      DragEndDetails details, ViewerNotifier notifier) {
+    if (isZoomedNow() || _switchBookHandledForThisGesture) return;
+    final velocity = details.primaryVelocity ?? 0;
+    if (velocity <= -kSwipeGestureVelocityThreshold) {
+      _switchBookHandledForThisGesture = true;
+      notifier.switchBook(true);
+    } else if (velocity >= kSwipeGestureVelocityThreshold) {
+      _switchBookHandledForThisGesture = true;
+      notifier.switchBook(false);
+    }
   }
 
   void _handleZoom(PointerScrollEvent event) {
@@ -359,18 +428,16 @@ class _ViewerScreenState extends ConsumerState<ViewerScreen>
                   // モバイルのみ：縦スワイプで同ディレクトリ内の前/次の本へ遷移する
                   // （↑/↓キーのswitchBookとマッピングを揃える。上スワイプ＝
                   // 次の本＝↓キー、下スワイプ＝前の本＝↑キー）。ズーム中は
-                  // パン操作を優先するためスキップする
+                  // パン操作を優先するためスキップする。この判定は、下の
+                  // InteractiveViewer自身のonInteractionStart/Update/Endでも
+                  // フォールバックとして並行して行っている（どちらがジェスチャー
+                  // アリーナに勝っても本の切替が機能するようにするため）
+                  onVerticalDragStart: isMobilePlatform && notifier.epub == null
+                      ? (_) => _switchBookHandledForThisGesture = false
+                      : null,
                   onVerticalDragEnd: isMobilePlatform && notifier.epub == null
-                      ? (details) {
-                          if (isZoomed) return;
-                          final velocity = details.primaryVelocity ?? 0;
-                          if (velocity <= -kSwipeGestureVelocityThreshold) {
-                            notifier.switchBook(true);
-                          } else if (velocity >=
-                              kSwipeGestureVelocityThreshold) {
-                            notifier.switchBook(false);
-                          }
-                        }
+                      ? (details) =>
+                          _handleVerticalSwipeFromOuter(details, notifier)
                       : null,
                   child: SizedBox.expand(
                     child: notifier.epub != null
@@ -395,8 +462,27 @@ class _ViewerScreenState extends ConsumerState<ViewerScreen>
                             transformationController: _transformationController,
                             minScale: 1.0,
                             maxScale: 10.0,
-                            panEnabled: isZoomed,
-                            scaleEnabled: false,
+                            // デスクトップは従来どおりisZoomedのみでパンを許可する
+                            // （ズーム操作自体はマウスホイールの_handleZoomで行う）。
+                            // モバイルは、ズーム中に加えて、縦スワイプの候補を
+                            // 追跡中（_ivSwipeCancelledがfalse）の間も許可するが、
+                            // 未ズーム時はminScale:1.0でコンテンツがビューポートに
+                            // ぴたり収まり、パンする余地が無いため見た目への
+                            // 副作用は無い
+                            panEnabled:
+                                isZoomed || (isMobilePlatform && !_ivSwipeCancelled),
+                            // ピンチズームはモバイルのみ有効化する。デスクトップは
+                            // マウスホイールのみで操作する既存方針を変えない
+                            scaleEnabled: isMobilePlatform,
+                            onInteractionStart: isMobilePlatform
+                                ? _onViewerInteractionStart
+                                : null,
+                            onInteractionUpdate: isMobilePlatform
+                                ? _onViewerInteractionUpdate
+                                : null,
+                            onInteractionEnd: isMobilePlatform
+                                ? (d) => _onViewerInteractionEnd(d, notifier)
+                                : null,
                             child: Center(
                                 child: notifier.currentPdfImage != null
                                     ? RawImage(
